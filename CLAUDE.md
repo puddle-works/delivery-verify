@@ -123,20 +123,17 @@ Anything on this list, or anything beyond the purpose above, needs a new
 spec. Do not add it here, and do not add permissions or secrets the
 settings above do not name.
 
-## Finishing the draft
+## How it is built
 
-1. Replace the `run` stub in `extensions/models/delivery_verify.ts` with the
-   real behaviour. Keep the argument names: the workflow and the run form
-   depend on them.
-2. Give `ResultSchema.items` the shape of the output above, and add tests for
-   the behaviour to `extensions/models/delivery_verify_test.ts`. Leave the
-   generated tests as they are: they stub `run`, so they keep passing. Tests
-   of the behaviour call `run` directly with working settings.
-3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
-   same flags to the "Test it" command in `README.md` and to the test commands
-   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
-   `test` target.
-4. `deno check` and `deno test` must pass before review.
+- `run` checks a claim: `_lib/claim.ts` tidies and refuses, `_lib/github.ts`,
+  `_lib/registry.ts` and `_lib/local.ts` read one source each,
+  `_lib/release.ts` works out whether a version contains a change.
+- Every check goes through `checked` in `_lib/part.ts`: whatever throws makes
+  that part unverifiable, never another verdict. Say contradicted only for
+  something the source answered.
+- `latest` answers the recipe from the stored records and starts no program.
+- Tests swap `behaviour` for the stand-ins in `_lib/testing.ts`. The exchange
+  is a real git repo in a temporary folder. Never test on a real one.
 
 A web UI is Preact rendered on the server, written with `h()` in `.ts`,
 because the swamp registry rejects `.tsx`. The Factory's viewer works this

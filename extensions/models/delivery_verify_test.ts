@@ -85,8 +85,12 @@ Deno.test("run arguments reject values of the wrong type", () => {
   }
 });
 
-Deno.test("every setting must be set", () => {
-  assertEquals(GlobalArgsSchema.safeParse({}).success, false);
+Deno.test("every setting has its agreed default", () => {
+  assertEquals(GlobalArgsSchema.parse({}), {
+    root: "~/dev",
+    desk: "",
+    exchange: "",
+  });
   assertEquals(GlobalArgsSchema.safeParse(SETTINGS).success, true);
 });
 

@@ -4,7 +4,10 @@ version: "2026.12.22.1"
 description: "For one claim of delivered work, given as fields, check each part the claim names at its source, mark it confirmed, contradicted with what was found or unverifiable with why, and keep one record per claim, without changing anything it reads or calling a model."
 repository: "https://github.com/puddle-works/delivery-verify"
 license: MIT
-visibility: private
+visibility: public
+labels:
+  - puddlerouter-recipe
+  - effects-read
 additionalFiles:
   - README.md
   - LICENSE
@@ -13,3 +16,4 @@ models:
   - delivery_verify.ts
 workflows:
   - workflow-delivery-verify.yaml
+  - workflow-delivery-verify-recipe.yaml

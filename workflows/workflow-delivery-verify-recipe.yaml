@@ -1,0 +1,35 @@
+id: f56fd310-504e-4a95-9808-2e8dea23bc12
+name: "@puddleworks/delivery-verify-recipe"
+description: "Answer the phrase agreed for delivery-verify."
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"delivery-verify","extension":"@puddleworks/delivery-verify","pattern":"^verify delivery for request #?(\\d{1,9})(?: ?[?.!]+)?$","dataName":"answer","inputs":{"request":{"capture":1,"as":"int"}},"each":{"path":"items","line":"{text}"},"template":"{lines}","empty":"No delivery has been verified for that request yet.","source":{"url":"http://127.0.0.1:3002/requests/dccce8af-e54d-4dc1-ba2b-eca273c86a31","version":1}}'
+
+inputs:
+  type: object
+  properties:
+    request:
+      type: integer
+      description: "The Capture request's number."
+  required:
+    - request
+
+jobs:
+  - name: main
+    description: "Answer from the latest stored verification for the request."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: latest
+        description: "Each part of the latest stored verification for the request, or nothing when there is none. Checks nothing again."
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: delivery-verify-model
+          methodName: latest
+          inputs:
+            request: ${{ inputs.request }}
