@@ -3,7 +3,11 @@
  *
  * For one claim of delivered work, given as fields, check each part the claim names at its source, mark it confirmed, contradicted with what was found or unverifiable with why, and keep one record per claim, without changing anything it reads or calling a model.
  *
- * Output: One stored record per claim, a new version each time the same claim is checked: the claim's fields, when it was checked, and one entry per part the claim gives, each confirmed, contradicted with what was found, or unverifiable with why, with its evidence. Parts: the branch's head or the commit; the pull request's merge, with its merge commit; the version in the registry, with the latest one when it isn't there; whether the published version contains the claimed commit or merged pull request; the installed version in each consumer repo on its own; the Capture request's status; the handoff's committed ack.md. A source that can't be read makes only its own parts unverifiable. A claim with nothing to check is refused. Asked for a request number, it answers each part of the latest stored verification for that request, and says so when there is none.
+ * Output: one stored record per claim, a new version each time the same claim
+ * is checked: the claim's fields, when it was checked, and one entry per part
+ * the claim gives, each confirmed, contradicted with what was found, or
+ * unverifiable with why, with its evidence. Asked for a request number, it
+ * answers each part of the latest stored verification for that request.
  *
  * Out of scope:
  * - Fixing anything it finds
@@ -83,7 +87,9 @@ export const RunArgsSchema = z.object({
 export type RunArgs = z.infer<typeof RunArgsSchema>;
 
 /**
- * One run's result. One stored record per claim, a new version each time the same claim is checked: the claim's fields, when it was checked, and one entry per part the claim gives, each confirmed, contradicted with what was found, or unverifiable with why, with its evidence. Parts: the branch's head or the commit; the pull request's merge, with its merge commit; the version in the registry, with the latest one when it isn't there; whether the published version contains the claimed commit or merged pull request; the installed version in each consumer repo on its own; the Capture request's status; the handoff's committed ack.md. A source that can't be read makes only its own parts unverifiable. A claim with nothing to check is refused. Asked for a request number, it answers each part of the latest stored verification for that request, and says so when there is none.
+ * One claim's verification: the claim's fields, when it was checked, and one
+ * entry per part the claim gives, in the order of {@link PARTS}. A source that
+ * can't be read makes only its own parts unverifiable.
  */
 export const ResultSchema = z.object({
   args: RunArgsSchema,
@@ -463,7 +469,7 @@ export const model = {
   resources: {
     result: {
       description:
-        "One stored record per claim, a new version each time the same claim is checked: the claim's fields, when it was checked, and one entry per part the claim gives, each confirmed, contradicted with what was found, or unverifiable with why, with its evidence. Parts: the branch's head or the commit; the pull request's merge, with its merge commit; the version in the registry, with the latest one when it isn't there; whether the published version contains the claimed commit or merged pull request; the installed version in each consumer repo on its own; the Capture request's status; the handoff's committed ack.md. A source that can't be read makes only its own parts unverifiable. A claim with nothing to check is refused. Asked for a request number, it answers each part of the latest stored verification for that request, and says so when there is none.",
+        "One record per claim, a new version each time the same claim is checked: the claim's fields, when it was checked, and one entry per part the claim gives, each confirmed, contradicted with what was found, or unverifiable with why, with its evidence. A source that can't be read makes only its own parts unverifiable.",
       schema: ResultSchema,
       lifetime: "infinite" as const,
       garbageCollection: 20,

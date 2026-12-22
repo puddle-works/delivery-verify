@@ -100,7 +100,7 @@ async function check(
   const old = { ...behaviour };
   behaviour.exec = execOf(w, exec);
   behaviour.page = pageOf(w);
-  behaviour.home = () => "/home/me";
+  behaviour.home = () => "/h";
   behaviour.isFolder = (path) =>
     Promise.resolve(path === "/desk" || path in w.installed);
   try {
@@ -642,10 +642,10 @@ Deno.test("there is no release part without both an extension and a change", asy
 Deno.test("AC4: each consumer repo is checked and reported on its own", async () => {
   const w = world();
   w.installed = {
-    "/home/me/dev/one": { [EXT]: "2026.12.02.1" },
-    "/home/me/dev/two": { [EXT]: "2026.12.01.1" },
+    "/h/dev/one": { [EXT]: "2026.12.02.1" },
+    "/h/dev/two": { [EXT]: "2026.12.01.1" },
     "/srv/three": { "@acme/other": "2026.12.02.1" },
-    "/home/me/dev/four": null,
+    "/h/dev/four": null,
   };
   const parts = await check(w, {
     ...version("2026.12.02.1"),
@@ -832,7 +832,7 @@ Deno.test("checking changes nothing in the exchange, and only reads anywhere", a
     };
     const before = await state();
     const w = world();
-    w.installed = { "/home/me/dev/one": { [EXT]: "2026.12.02.1" } };
+    w.installed = { "/h/dev/one": { [EXT]: "2026.12.02.1" } };
     await check(w, {
       repository,
       branch: "main",
@@ -876,8 +876,8 @@ Deno.test("AC7: a source that fails or hangs makes only its own parts unverifiab
     const fresh = () => {
       const w = world();
       w.installed = {
-        "/home/me/dev/one": { [EXT]: "2026.12.03.1" },
-        "/home/me/dev/two": { [EXT]: "2026.12.03.1" },
+        "/h/dev/one": { [EXT]: "2026.12.03.1" },
+        "/h/dev/two": { [EXT]: "2026.12.03.1" },
       };
       return w;
     };
@@ -898,7 +898,7 @@ Deno.test("AC7: a source that fails or hangs makes only its own parts unverifiab
       ["gh ", "?+?++++"],
       ["swamp extension info", "+??++++"],
       ["GET ", "++?++++"],
-      ["list --repo-dir /home/me/dev/one", "+++?+++"],
+      ["list --repo-dir /h/dev/one", "+++?+++"],
       ["swamp data query", "+++++?+"],
       ["git ", "++++++?"],
     ];
