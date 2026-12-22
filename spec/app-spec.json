@@ -1,0 +1,114 @@
+{
+  "apiVersion": "puddleworks.dev/app-spec/v1",
+  "kind": "AppSpec",
+  "name": "delivery-verify",
+  "title": "Verify reported work against the real systems",
+  "specification": {
+    "purpose": "For one claim of delivered work, given as fields, check each part the claim names at its source, mark it confirmed, contradicted with what was found or unverifiable with why, and keep one record per claim, without changing anything it reads or calling a model.",
+    "inputs": [
+      {
+        "name": "repository",
+        "type": "string",
+        "description": "The GitHub repository, as owner/name. Needed with a branch, commit or pull request.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "branch",
+        "type": "string",
+        "description": "A branch of that repository. With a commit, the claim is that the commit is the branch's head; alone, that the branch exists.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "commit",
+        "type": "string",
+        "description": "A commit SHA, whole or its first 7 characters or more. Without a branch, the claim is that the repository has it.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "pullRequest",
+        "type": "integer",
+        "description": "A pull request number claimed to be merged. 0 is none.",
+        "required": false,
+        "default": 0
+      },
+      {
+        "name": "extension",
+        "type": "string",
+        "description": "A swamp extension, as @collective/name.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "extensionVersion",
+        "type": "string",
+        "description": "The version of that extension claimed to be published and, when consumers are named, installed.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "consumers",
+        "type": "string",
+        "description": "The swamp repos claimed to have that version installed, separated by commas: folder names under the root folder, or full paths.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "request",
+        "type": "integer",
+        "description": "A Capture request number. The verification is found again by it. 0 is none.",
+        "required": false,
+        "default": 0
+      },
+      {
+        "name": "requestStatus",
+        "type": "string",
+        "description": "The status that request is claimed to have, such as released.",
+        "required": false,
+        "default": ""
+      },
+      {
+        "name": "handoff",
+        "type": "string",
+        "description": "An exchange handoff claimed to be closed, as its name or workspace/name.",
+        "required": false,
+        "default": ""
+      }
+    ],
+    "output": "One stored record per claim, a new version each time the same claim is checked: the claim's fields, when it was checked, and one entry per part the claim gives, each confirmed, contradicted with what was found, or unverifiable with why, with its evidence. Parts: the branch's head or the commit; the pull request's merge, with its merge commit; the version in the registry, with the latest one when it isn't there; whether the published version contains the claimed commit or merged pull request; the installed version in each consumer repo on its own; the Capture request's status; the handoff's committed ack.md. A source that can't be read makes only its own parts unverifiable. A claim with nothing to check is refused. Asked for a request number, it answers each part of the latest stored verification for that request, and says so when there is none.",
+    "outOfScope": [
+      "Fixing anything it finds",
+      "Reading free-text reports: the claim comes as fields",
+      "Checking CI results in detail (see #108 pr-ci-status)"
+    ],
+    "settings": [
+      {
+        "name": "root",
+        "description": "Folder that holds the consumer repos named without a path. Default ~/dev.",
+        "sensitive": false
+      },
+      {
+        "name": "desk",
+        "description": "The swamp repo that holds Capture's data. Empty means Capture parts are unverifiable.",
+        "sensitive": false
+      },
+      {
+        "name": "exchange",
+        "description": "The agent exchange's git repo. Empty means handoff parts are unverifiable.",
+        "sensitive": false
+      }
+    ],
+    "recordedBy": "owner",
+    "recordedAt": "2026-12-22T19:03:02.380Z"
+  },
+  "delivery": {
+    "method": "packaged_script"
+  },
+  "source": {
+    "url": "http://127.0.0.1:3002/requests/dccce8af-e54d-4dc1-ba2b-eca273c86a31",
+    "version": 1,
+    "specHash": "1f3e6da4c867ecab6cd8321df8b5aead21650487e9fa6c11777f76e220abb13f"
+  }
+}

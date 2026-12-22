@@ -1,0 +1,80 @@
+id: 48c2d1a5-21ac-4f3f-8e19-fd51ce07546b
+name: "@puddleworks/delivery-verify"
+description: "For one claim of delivered work, given as fields, check each part the claim names at its source, mark it confirmed, contradicted with what was found or unverifiable with why, and keep one record per claim, without changing anything it reads or calling a model."
+version: 1
+tags:
+  puddle: "true"
+  maxReruns: "5"
+  maxWallClock: "30m"
+
+inputs:
+  type: object
+  properties:
+    repository:
+      type: string
+      description: "The GitHub repository, as owner/name. Needed with a branch, commit or pull request."
+      default: ""
+    branch:
+      type: string
+      description: "A branch of that repository. With a commit, the claim is that the commit is the branch's head; alone, that the branch exists."
+      default: ""
+    commit:
+      type: string
+      description: "A commit SHA, whole or its first 7 characters or more. Without a branch, the claim is that the repository has it."
+      default: ""
+    pullRequest:
+      type: integer
+      description: "A pull request number claimed to be merged. 0 is none."
+      default: 0
+    extension:
+      type: string
+      description: "A swamp extension, as @collective/name."
+      default: ""
+    extensionVersion:
+      type: string
+      description: "The version of that extension claimed to be published and, when consumers are named, installed."
+      default: ""
+    consumers:
+      type: string
+      description: "The swamp repos claimed to have that version installed, separated by commas: folder names under the root folder, or full paths."
+      default: ""
+    request:
+      type: integer
+      description: "A Capture request number. The verification is found again by it. 0 is none."
+      default: 0
+    requestStatus:
+      type: string
+      description: "The status that request is claimed to have, such as released."
+      default: ""
+    handoff:
+      type: string
+      description: "An exchange handoff claimed to be closed, as its name or workspace/name."
+      default: ""
+  required: []
+
+jobs:
+  - name: main
+    description: "Run delivery-verify once with the user's inputs."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: run
+        description: "One stored record per claim, a new version each time the same claim is checked: the claim's fields, when it was checked, and one entry per part the claim gives, each confirmed, contradicted with what was found, or unverifiable with why, with its evidence. Parts: the branch's head or the commit; the pull request's merge, with its merge commit; the version in the registry, with the latest one when it isn't there; whether the published version contains the claimed commit or merged pull request; the installed version in each consumer repo on its own; the Capture request's status; the handoff's committed ack.md. A source that can't be read makes only its own parts unverifiable. A claim with nothing to check is refused. Asked for a request number, it answers each part of the latest stored verification for that request, and says so when there is none."
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: delivery-verify-model
+          methodName: run
+          inputs:
+            repository: ${{ inputs.repository }}
+            branch: ${{ inputs.branch }}
+            commit: ${{ inputs.commit }}
+            pullRequest: ${{ inputs.pullRequest }}
+            extension: ${{ inputs.extension }}
+            extensionVersion: ${{ inputs.extensionVersion }}
+            consumers: ${{ inputs.consumers }}
+            request: ${{ inputs.request }}
+            requestStatus: ${{ inputs.requestStatus }}
+            handoff: ${{ inputs.handoff }}

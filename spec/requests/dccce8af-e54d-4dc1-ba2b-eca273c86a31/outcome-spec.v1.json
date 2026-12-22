@@ -1,0 +1,110 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "dccce8af-e54d-4dc1-ba2b-eca273c86a31",
+    "title": "Verify reported work against the real systems",
+    "initialDescription": "Checks claimed commits, merges, releases, installs and records against GitHub, the registry, the exchange and Capture. Stores the evidence and any mismatches.",
+    "currentProcess": "Done by hand in agent sessions, with gh, git ls-remote, swamp extension info and the exchange repo.",
+    "url": "http://127.0.0.1:3002/requests/dccce8af-e54d-4dc1-ba2b-eca273c86a31"
+  },
+  "specification": {
+    "version": 1,
+    "kind": "app",
+    "problemStatement": "Agents and factory leads report work as done: a PR merged, a release published, a version installed, a Capture request moved, an exchange handoff closed. I check each claim by hand with gh, swamp extension info, data queries and the exchange repo. It took 17 sessions' worth of ad-hoc commands, and a wrong claim is easy to miss.",
+    "desiredOutcome": "A swamp behavior, @puddleworks/delivery-verify, that takes a claim of delivered work and checks each part at its source: the commit or branch head on GitHub, the PR's merge state and merge commit, which registry version contains the change, the version installed in each named consumer repo, the Capture request's status and the exchange handoff's ack. It stores one record per claim with each part marked confirmed, contradicted (with what it found) or unverifiable (with why). A recipe answers \"verify delivery for request 140\" without calling a model.",
+    "scope": {
+      "in": [
+        "One claim per run, as structured fields: repository, branch, commit, PR, extension name and version, consumer repos, Capture request number, exchange handoff",
+        "Checking only the parts the claim gives",
+        "GitHub through gh, the registry through swamp extension info, installed versions through each repo's extension list, Capture through the desk's data, the exchange through its git repo",
+        "One stored verification record per claim, with evidence for each part"
+      ],
+      "out": [
+        "Fixing anything it finds",
+        "Reading free-text reports: the claim comes as fields",
+        "Checking CI results in detail (see #108 pr-ci-status)"
+      ]
+    },
+    "constraints": [
+      "Read-only: it changes nothing except writing its own record",
+      "A part it cannot check is unverifiable, never confirmed",
+      "Answered without calling any model"
+    ],
+    "assumptions": [
+      "gh is signed in; the desk and the agent exchange are on this machine"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "A claim that PR 189 merged, when it did, is confirmed with its merge commit"
+      },
+      {
+        "id": "AC2",
+        "text": "A claimed head SHA that is not the branch's head is contradicted, with the actual head"
+      },
+      {
+        "id": "AC3",
+        "text": "A claimed registry version that is not published is contradicted, with the latest published version"
+      },
+      {
+        "id": "AC4",
+        "text": "A claimed installed version is checked in each named consumer repo, and each repo is reported separately"
+      },
+      {
+        "id": "AC5",
+        "text": "A claimed Capture status is confirmed or contradicted against the desk's latest record"
+      },
+      {
+        "id": "AC6",
+        "text": "A claimed closed handoff is confirmed only when its ack.md exists in the exchange"
+      },
+      {
+        "id": "AC7",
+        "text": "When a source can't be reached, that part is unverifiable with the reason, and the rest are still checked"
+      },
+      {
+        "id": "AC8",
+        "text": "Asked \"verify delivery for request 140\", it answers each part of the latest stored verification for that request"
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "verify delivery for request 140",
+          "answer": "The latest verification for request 140: each claimed part confirmed, contradicted or unverifiable, with what was found."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "request",
+          "shape": "int"
+        }
+      ],
+      "whenEmpty": "No delivery has been verified for that request yet.",
+      "candidateExtensions": []
+    },
+    "effects": {
+      "kind": "read",
+      "changes": []
+    },
+    "risk": "low",
+    "complexity": "large"
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "owner",
+      "email": ""
+    },
+    "agreedAt": "2026-12-22T19:03:02.380Z",
+    "specHash": "1f3e6da4c867ecab6cd8321df8b5aead21650487e9fa6c11777f76e220abb13f"
+  },
+  "participants": [
+    {
+      "role": "outcome_owner",
+      "name": "owner",
+      "email": ""
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-12-22T19:28:55.000Z"
+}

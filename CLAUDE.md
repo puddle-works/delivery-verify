@@ -77,3 +77,69 @@ It holds one puddle: one extension with one bounded purpose.
 
 [adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md
 [ui]: https://github.com/puddle-works/puddleworks-capture/blob/main/docs/adr/ADR-006-preact-on-the-server.md
+
+<!-- BEGIN puddleworks-factory app section -->
+# delivery-verify
+
+Verify reported work against the real systems. Built by puddleworks-factory from the app spec `delivery-verify`;
+the specification below was agreed before it was handed over.
+
+Spec: [where it was agreed](http://127.0.0.1:3002/requests/dccce8af-e54d-4dc1-ba2b-eca273c86a31), version 1, hash `1f3e6da4c867ecab6cd8321df8b5aead21650487e9fa6c11777f76e220abb13f`.
+
+## Bounded purpose
+
+For one claim of delivered work, given as fields, check each part the claim names at its source, mark it confirmed, contradicted with what was found or unverifiable with why, and keep one record per claim, without changing anything it reads or calling a model.
+
+## Inputs (the run form)
+
+- `repository` (string, empty) — The GitHub repository, as owner/name. Needed with a branch, commit or pull request.
+- `branch` (string, empty) — A branch of that repository. With a commit, the claim is that the commit is the branch's head; alone, that the branch exists.
+- `commit` (string, empty) — A commit SHA, whole or its first 7 characters or more. Without a branch, the claim is that the repository has it.
+- `pullRequest` (integer, `0`) — A pull request number claimed to be merged. 0 is none.
+- `extension` (string, empty) — A swamp extension, as @collective/name.
+- `extensionVersion` (string, empty) — The version of that extension claimed to be published and, when consumers are named, installed.
+- `consumers` (string, empty) — The swamp repos claimed to have that version installed, separated by commas: folder names under the root folder, or full paths.
+- `request` (integer, `0`) — A Capture request number. The verification is found again by it. 0 is none.
+- `requestStatus` (string, empty) — The status that request is claimed to have, such as released.
+- `handoff` (string, empty) — An exchange handoff claimed to be closed, as its name or workspace/name.
+
+## Settings (set once per model instance)
+
+- `root` — Folder that holds the consumer repos named without a path. Default ~/dev.
+- `desk` — The swamp repo that holds Capture's data. Empty means Capture parts are unverifiable.
+- `exchange` — The agent exchange's git repo. Empty means handoff parts are unverifiable.
+
+## Output
+
+One stored record per claim, a new version each time the same claim is checked: the claim's fields, when it was checked, and one entry per part the claim gives, each confirmed, contradicted with what was found, or unverifiable with why, with its evidence. Parts: the branch's head or the commit; the pull request's merge, with its merge commit; the version in the registry, with the latest one when it isn't there; whether the published version contains the claimed commit or merged pull request; the installed version in each consumer repo on its own; the Capture request's status; the handoff's committed ack.md. A source that can't be read makes only its own parts unverifiable. A claim with nothing to check is refused. Asked for a request number, it answers each part of the latest stored verification for that request, and says so when there is none.
+
+## Out of scope
+
+- Fixing anything it finds
+- Reading free-text reports: the claim comes as fields
+- Checking CI results in detail (see #108 pr-ci-status)
+
+Anything on this list, or anything beyond the purpose above, needs a new
+spec. Do not add it here, and do not add permissions or secrets the
+settings above do not name.
+
+## Finishing the draft
+
+1. Replace the `run` stub in `extensions/models/delivery_verify.ts` with the
+   real behaviour. Keep the argument names: the workflow and the run form
+   depend on them.
+2. Give `ResultSchema.items` the shape of the output above, and add tests for
+   the behaviour to `extensions/models/delivery_verify_test.ts`. Leave the
+   generated tests as they are: they stub `run`, so they keep passing. Tests
+   of the behaviour call `run` directly with working settings.
+3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
+   same flags to the "Test it" command in `README.md` and to the test commands
+   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
+   `test` target.
+4. `deno check` and `deno test` must pass before review.
+
+A web UI is Preact rendered on the server, written with `h()` in `.ts`,
+because the swamp registry rejects `.tsx`. The Factory's viewer works this
+way.
+
+<!-- END puddleworks-factory app section -->
