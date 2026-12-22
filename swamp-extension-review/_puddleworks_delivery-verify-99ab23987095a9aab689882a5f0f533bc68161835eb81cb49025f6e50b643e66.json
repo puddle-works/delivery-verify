@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/delivery-verify",
+  "version": "2026.12.22.1",
+  "reviewedAt": "2026-12-22T21:08:00Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "No credential is taken or stored. gh and swamp still get their own sign-in variables; the server token is dropped with the server address. Logins in addresses are now also removed from evidence and the stored claim."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "C9 fixed: an info line at the start and end of run and one at the end of latest, with placeholders. Read in real logs: only a part count, a record hash and a request number. latest has no line at its start, which is fine for one stored read."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "A refused claim still throws before any read or write. GitHub's 'No common ancestor' alone is taken as not in the branch; other 404s from compare still make the part unverifiable. A manifest that can't be read makes only the release part unverifiable."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "71 tests pass. Taking out the fixes for C1, C2, C3, C5, C6, C7, C8 and C10 in a copy made a test fail each time, except the line that hands the cancel signal to the commands (D1, low); that was tried for real instead."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "A run cancelled by SIGINT, SIGTERM or --timeout stored nothing. The record is still written before the request pointer."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "C2 fixed, tried on mkdocs. Contents answers are checked for base64 and decoded as UTF-8; 38 real manifests matched local git in name and version. A 404 there means no manifest. Only GETs are sent, at most 8 manifests at once."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "C8 fixed: with a hanging gh stand-in, its process and its child were gone after SIGINT, SIGTERM and --timeout of the swamp run. Only the group of the program started here is signalled. Timer and abort listener are removed."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "The added lines hold no home path, personal name, email or credential; tests use acme and example hosts. The README no longer mentions GraphQL."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "carried from round 1: z.object without passthrough; every field of result, latest and answer is written, and nothing else."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "carried from round 1: All three resources have a lifetime and garbageCollection (20, 5, 5)."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "carried from round 1: It reads other systems and manages no resource."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "na",
+      "note": "carried from round 1: No method changes anything outside its own records."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "carried from round 1: claim-<hash>, request-<n> and answer cannot collide."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "carried from round 1: latest reads through context.readResource; tried for real with and without a record."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "na",
+      "note": "carried from round 1: First version."
+    }
+  ]
+}
