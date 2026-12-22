@@ -1,0 +1,57 @@
+{
+  "criteria": [
+    {
+      "id": "AC1",
+      "tests": [
+        "AC1: a merged pull request is confirmed with its merge commit"
+      ]
+    },
+    {
+      "id": "AC2",
+      "tests": [
+        "AC2: a claimed head that is not the branch's is contradicted with the actual head"
+      ]
+    },
+    {
+      "id": "AC3",
+      "tests": [
+        "AC3: a version that is not published is contradicted with the latest one",
+        "a version on a later page is found, and not listed counts only when every page was read"
+      ]
+    },
+    {
+      "id": "AC4",
+      "tests": [
+        "AC4: each consumer repo is checked and reported on its own"
+      ]
+    },
+    {
+      "id": "AC5",
+      "tests": [
+        "AC5: a claimed Capture status is confirmed or contradicted against the latest record",
+        "a request Capture doesn't have, a desk without Capture, and no desk"
+      ]
+    },
+    {
+      "id": "AC6",
+      "tests": [
+        "AC6: a handoff is confirmed closed only when its ack.md is committed in the exchange"
+      ]
+    },
+    {
+      "id": "AC7",
+      "tests": [
+        "AC7: a source that fails or hangs makes only its own parts unverifiable, with the reason"
+      ]
+    },
+    {
+      "id": "AC8",
+      "tests": [
+        "AC8: the phrase answers each part of the latest verification for that request",
+        "AC8: a request nothing was verified for has no items, so the recipe's own answer",
+        "AC8: the agreed phrase, with and without closing punctuation, and other numbers",
+        "the recipe shows the answer's text, and the agreed empty answer"
+      ]
+    }
+  ]
+}
