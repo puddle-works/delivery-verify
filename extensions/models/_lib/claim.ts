@@ -40,6 +40,8 @@ export function tidy(claim: Claim): Claim {
   return {
     ...c,
     commit: c.commit.toLowerCase(),
+    // The registry and swamp write names in lower case.
+    extension: c.extension.toLowerCase(),
     consumers: consumersOf(c).join(","),
     requestStatus: statusOf(c.requestStatus),
   };

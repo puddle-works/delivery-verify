@@ -5,9 +5,14 @@
  *
  * @module
  */
-import type { Repository } from "./github.ts";
+import type { ManifestChange, Repository } from "./github.ts";
 import { type Finding, Unread } from "./part.ts";
 import { compareVersions, type Extension, type Version } from "./registry.ts";
+
+/** Versions by name, a few of them and then how many more. */
+const named = (versions: string[]): string =>
+  versions.slice(0, 5).join(", ") +
+  (versions.length > 5 ? ` and ${versions.length - 5} more` : "");
 
 /** Said with every answer. */
 const HOW = "going by the branch's history, not the published files";
@@ -45,10 +50,13 @@ async function versionCommit(
     list.some((c) =>
       c.version !== null && compareVersions(c.version, version) === -1
     );
-  const set = list.filter((c) =>
-    c.version === version && c.name === extension && !c.before.includes(version)
-  );
-  if (!reached || set.length === 0) return null;
+  if (!reached) return null;
+  const set: ManifestChange[] = [];
+  for (const c of list) {
+    if (c.version !== version || c.name !== extension) continue;
+    const before = await Promise.all(c.parents.map((p) => repo.manifest(p)));
+    if (!before.some((m) => m.version === version)) set.push(c);
+  }
   for (const c of set) {
     const first = await Promise.all(set.map((o) => repo.has(o.sha, c.sha)));
     if (first.every(Boolean)) return c.sha;
@@ -176,14 +184,14 @@ export async function checkRelease(
     ? untold.length === 0
       ? `the first version that has it is ${first}`
       : `it is in ${first}, and couldn't be told for the earlier ${
-        untold.join(", ")
+        named(untold)
       }`
     : untold.length === 0
     ? more === ""
       ? "no later version has it"
       : "no later version is known to have it"
     : `no later version is known to have it, but it couldn't be told for ${
-      untold.join(", ")
+      named(untold)
     }`;
   return [
     "contradicted",
@@ -220,7 +228,7 @@ async function firstWith(
   untold = seen;
   if (first === null) {
     if (untold.length > 0) {
-      throw new Unread(`it couldn't be told for ${untold.join(", ")}`);
+      throw new Unread(`it couldn't be told for ${named(untold)}`);
     }
     return [
       "contradicted",
@@ -230,7 +238,7 @@ async function firstWith(
   }
   const text = untold.length > 0
     ? `${change.name} is in ${name} ${first}, and couldn't be told for the earlier ${
-      untold.join(", ")
+      named(untold)
     }`
     : ended
     ? `${change.name} is in ${name} since ${first}`

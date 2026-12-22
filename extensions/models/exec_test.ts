@@ -61,6 +61,62 @@ Deno.test("a program that isn't installed is said to be missing", async () => {
   }
 });
 
+Deno.test("a command whose run is cancelled is stopped with its children, and none starts after", async () => {
+  const folder = await Deno.makeTempDir();
+  try {
+    const cancel = new AbortController();
+    setTimeout(() => cancel.abort(), 300);
+    const started = performance.now();
+    const args = [
+      "-c",
+      `alias.hang=!(sleep 2; touch ${folder}/left) & sleep 4`,
+      "hang",
+    ];
+    const stopped = await exec("git", args, 10_000, cancel.signal);
+    assertEquals(stopped.failure, "stopped");
+    assertEquals(reasonOf(stopped), "the run was cancelled");
+    assert(performance.now() - started < 2000);
+    assertEquals(
+      (await exec("git", ["--version"], 5000, cancel.signal)).failure,
+      "stopped",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    assertEquals([...Deno.readDirSync(folder)], []);
+  } finally {
+    await Deno.remove(folder, { recursive: true });
+  }
+});
+
+Deno.test("swamp and gh are asked about what was named, wherever the user's variables point", () => {
+  const env = childEnv({
+    SWAMP_SERVE_URL: "http://127.0.0.1:1",
+    SWAMP_SERVER_URL: "http://127.0.0.1:1",
+    SWAMP_SERVER_TOKEN: "x",
+    SWAMP_REPO_DIR: "/elsewhere",
+    SWAMP_DATASTORE: "elsewhere",
+    SWAMP_EXTENSIONS_DIR: "/elsewhere",
+    SWAMP_CLUB_URL: "https://elsewhere.example",
+    SWAMP_HOME: "/s",
+    SWAMP_CONFIG_DIR: "/c",
+    SWAMP_API_KEY: "k",
+    SWAMP_API_KEY_FILE: "/k",
+    SWAMP_SIGNIN_TOKEN: "t",
+    SWAMP_CA_CERT: "/ca",
+    SWAMP_LOCK_HOLDER_PID: "1",
+    GH_HOST: "github.elsewhere.example",
+  });
+  assertEquals(Object.keys(env).filter((k) => k.startsWith("SWAMP_")), [
+    "SWAMP_HOME",
+    "SWAMP_CONFIG_DIR",
+    "SWAMP_API_KEY",
+    "SWAMP_API_KEY_FILE",
+    "SWAMP_SIGNIN_TOKEN",
+    "SWAMP_CA_CERT",
+    "SWAMP_LOCK_HOLDER_PID",
+  ]);
+  assertEquals(env.GH_HOST, "github.com");
+});
+
 Deno.test("git's repository variables are not passed on, and its reading settings are", () => {
   const env = childEnv({
     HOME: "/h",
@@ -85,6 +141,7 @@ Deno.test("git's repository variables are not passed on, and its reading setting
     GIT_TERMINAL_PROMPT: "0",
     GH_PROMPT_DISABLED: "1",
     GH_NO_UPDATE_NOTIFIER: "1",
+    GH_HOST: "github.com",
     NO_COLOR: "1",
     LC_ALL: "C",
   });

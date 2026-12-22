@@ -11,14 +11,15 @@ export interface Done {
   stdout: string;
   stderr: string;
   /** Null when the program ran and ended by itself. */
-  failure: null | "timeout" | "missing";
+  failure: null | "timeout" | "missing" | "stopped";
 }
 
-/** Runs one program with a time limit. Tests pass a stand-in. */
+/** Runs one program until it ends, its time is up or the run is cancelled. Tests pass a stand-in. */
 export type Exec = (
   program: "git" | "gh" | "swamp",
   args: string[],
   timeoutMs: number,
+  signal?: AbortSignal,
 ) => Promise<Done>;
 
 /** How long one command may take. */
@@ -47,12 +48,21 @@ const REPOSITORY_VARIABLES = new Set([
 /** Either makes gh put colour codes in its JSON. */
 const COLOUR_VARIABLES = new Set(["CLICOLOR_FORCE", "GH_FORCE_TTY"]);
 
+/**
+ * The swamp variables passed on: who is signed in, and the locks the calling
+ * run holds. Any other, such as a server's address or a data folder, could make
+ * swamp answer about something else than the repo it is asked about.
+ */
+const SWAMP_VARIABLES =
+  /^SWAMP_(HOME|CONFIG_DIR|API_KEY|API_KEY_FILE|SIGNIN_TOKEN|CA_CERT|LOCK_.+)$/;
+
 /** The environment a command gets: the user's, made safe for reading. */
 export function childEnv(
   user: Record<string, string>,
 ): Record<string, string> {
   const kept = Object.entries(user).filter(([name]) =>
-    !REPOSITORY_VARIABLES.has(name) && !COLOUR_VARIABLES.has(name)
+    !REPOSITORY_VARIABLES.has(name) && !COLOUR_VARIABLES.has(name) &&
+    (!name.startsWith("SWAMP_") || SWAMP_VARIABLES.test(name))
   );
   return {
     ...Object.fromEntries(kept),
@@ -61,6 +71,8 @@ export function childEnv(
     // Without this, looking for a commit in a partial clone fetches it.
     GIT_NO_LAZY_FETCH: "1",
     GIT_TERMINAL_PROMPT: "0",
+    // The registry names repositories on github.com.
+    GH_HOST: "github.com",
     GH_PROMPT_DISABLED: "1",
     GH_NO_UPDATE_NOTIFIER: "1",
     NO_COLOR: "1",
@@ -82,9 +94,10 @@ function collect(stream: ReadableStream<Uint8Array<ArrayBuffer>>) {
   return { text, stop: () => reader.cancel() };
 }
 
-/** Run a program with no input, and stop it at its limit. */
-export const exec: Exec = async (program, args, timeoutMs) => {
+/** Run a program with no input, and stop it at its limit or when the run is cancelled. */
+export const exec: Exec = async (program, args, timeoutMs, signal) => {
   const none = { code: -1, stdout: "", stderr: "" };
+  if (signal?.aborted) return { ...none, failure: "stopped" };
   let child: Deno.ChildProcess;
   try {
     // swamp-quality-ignore deno-command: reading GitHub with gh, the registry and swamp repos with swamp and the exchange with git is this extension's purpose; arguments are an array, never a shell
@@ -107,15 +120,19 @@ export const exec: Exec = async (program, args, timeoutMs) => {
   const out = collect(child.stdout);
   const err = collect(child.stderr);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), timeoutMs);
+  let cancel = () => {};
+  const limit = new Promise<"timeout" | "stopped">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), timeoutMs);
+    cancel = () => resolve("stopped");
+    signal?.addEventListener("abort", cancel, { once: true });
   });
   const ended = await Promise.race([
     Promise.all([child.status, out.text, err.text]),
     limit,
   ]);
   clearTimeout(timer);
-  if (ended) {
+  signal?.removeEventListener("abort", cancel);
+  if (typeof ended !== "string") {
     const [{ code }, stdout, stderr] = ended;
     return { code, stdout, stderr, failure: null };
   }
@@ -127,7 +144,7 @@ export const exec: Exec = async (program, args, timeoutMs) => {
   await new Promise((resolve) => setTimeout(resolve, 300));
   stopGroup(child.pid, "SIGKILL");
   await child.status;
-  return { ...none, failure: "timeout" };
+  return { ...none, failure: ended };
 };
 
 /** Signal a program started here and every child in its process group. */
@@ -173,6 +190,7 @@ export function withoutLogin(text: string): string {
 export function reasonOf({ code, stderr, failure }: Done): string {
   if (failure === "timeout") return "it took too long";
   if (failure === "missing") return "it isn't installed";
+  if (failure === "stopped") return "the run was cancelled";
   const lines = stderr.split("\n").filter((line) => line.trim() !== "");
   const line = lines.find((l) => l.startsWith("fatal: ")) ??
     lines.find((l) => l.startsWith("error: ")) ?? lines.at(-1) ?? "";

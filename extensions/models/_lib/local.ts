@@ -174,13 +174,16 @@ export async function checkHandoff(
     const [commit, at] = (await git(
       "log",
       "-1",
+      "--no-show-signature",
       "--diff-filter=A",
       "--format=%H %cI",
       "HEAD",
       "--",
       path,
     )).trim().split(" ");
-    if (!commit) throw new Unread("the commit that closed it was not found");
+    if (!/^[0-9a-f]{40,64}$/.test(commit)) {
+      throw new Unread("the commit that closed it was not found");
+    }
     return [
       "confirmed",
       `${shown} is closed, by ${commit.slice(0, 7)}`,

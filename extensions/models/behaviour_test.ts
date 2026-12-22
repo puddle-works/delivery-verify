@@ -219,6 +219,16 @@ Deno.test("a commit alone: on main, a branch's head, or in a pull request", asyn
   );
 });
 
+Deno.test("a branch's head whose history has nothing in common with main's is confirmed", async () => {
+  const w = world();
+  w.repos[repository].commits[sha("c9")] = { parents: [] };
+  w.repos[repository].branches["gh-pages"] = sha("c9");
+  assertEquals(
+    said(await only(w, { repository, commit: sha("c9") })),
+    `confirmed: acme/widgets has ${sha("c9")}, as the head of gh-pages`,
+  );
+});
+
 Deno.test("a commit nobody knows, one too short to tell, and one from a fork", async () => {
   const w = world();
   w.repos[repository].forkCommits = [sha("f1")];
@@ -449,6 +459,21 @@ Deno.test("PR3-2: a later version that can't be told is named, also when a still
     said(await release(w, { commit: sha("a5") })),
     `contradicted: @acme/widgets 2026.12.02.1 does not contain a500000, which reached main after it was published; it is in 2026.12.04.1, and couldn't be told for the earlier 2026.12.03.1, ${HISTORY}`,
   );
+});
+
+Deno.test("contains: of many versions that can't be told, a few are named, and the answer keeps how it was worked out", async () => {
+  const w = world();
+  const { versions } = w.extensions[EXT];
+  for (let i = 1; i <= 25; i++) {
+    versions.unshift({
+      version: `2026.12.05.${i}`,
+      at: `2026-12-05T12:00:${String(i).padStart(2, "0")}Z`,
+    });
+  }
+  versions.splice(versions.findIndex((v) => v.version === "2026.12.03.1"), 1);
+  const text = said(await release(w, { commit: sha("a5") }));
+  assertMatch(text, /2026\.12\.05\.1, 2026\.12\.05\.2, .* and 20 more/);
+  assert(text.endsWith(HISTORY), text);
 });
 
 Deno.test("contains: a version published from its branch and merged afterwards can't be told", async () => {
@@ -797,6 +822,29 @@ Deno.test("AC6: a handoff is confirmed closed only when its ack.md is committed 
   });
 });
 
+Deno.test("a git that shows signatures doesn't change which commit closed a handoff", async () => {
+  await inExchange(async (exchange, git) => {
+    await git("config", "log.showSignature", "true");
+    const calls = world();
+    const closed = await only(calls, { handoff: "closed" }, { exchange });
+    assertEquals(closed.evidence.commit, await git("rev-parse", "HEAD"));
+    assert(
+      calls.calls.some((c) =>
+        c.includes(" log ") && c.includes("--no-show-signature")
+      ),
+    );
+    const w = world();
+    w.broken.push({
+      match: " log ",
+      how: { code: 0, stdout: "No signature\n" },
+    });
+    assertEquals(
+      said(await only(w, { handoff: "closed" }, { exchange })),
+      "unverifiable: handoff closed: the commit that closed it was not found",
+    );
+  });
+});
+
 Deno.test("an exchange that isn't set, isn't there or isn't a git repo is unverifiable", async () => {
   assertEquals(
     said(await only(world(), { handoff: "x" })),
@@ -848,7 +896,6 @@ Deno.test("checking changes nothing in the exchange, and only reads anywhere", a
     await git("status", "--porcelain");
     const reads = [
       /^gh api (-i )?repos\/acme\/widgets(\/[^ ]*)?$/,
-      /^gh api graphql -f query=query\(/,
       /^swamp extension (info|list) .* --json --no-telemetry$/,
       /^swamp data query .* --json --no-telemetry$/,
       /^git -C [^ ]+ (rev-parse|ls-tree|log) /,
@@ -921,6 +968,49 @@ Deno.test("AC7: a source that fails or hangs makes only its own parts unverifiab
       }
     }
   });
+});
+
+Deno.test("control characters in what was read or claimed reach neither the evidence nor the record", async () => {
+  const w = world();
+  w.installed["/h/dev/one"] = { [EXT]: "2026.12.01.1\u001b[31m\u202e" };
+  const claim = { ...version("2026.12.01.1"), consumers: "one" };
+  assertEquals(
+    part(await check(w, claim), "installed").evidence.installed,
+    "2026.12.01.1[31m",
+  );
+  const s = stored();
+  await s.run(world(), { ...claim, consumers: "/x/\u001b[31mone" });
+  const record = s.store.get(claims(s.store)[0])!.at(-1)!;
+  assertEquals(
+    (record.args as RunArgs).consumers,
+    "/x/[31mone",
+  );
+});
+
+Deno.test("an extension claimed with capitals is looked up as the registry and swamp write it", async () => {
+  const w = world();
+  w.installed["/h/dev/one"] = { [EXT]: "2026.12.03.1" };
+  const parts = await check(w, {
+    extension: "@Acme/Widgets",
+    extensionVersion: "2026.12.03.1",
+    consumers: "one",
+  });
+  assertEquals(parts.map((p) => p.verdict), ["confirmed", "confirmed"]);
+});
+
+Deno.test("a cancelled run stops its commands and stores nothing", async () => {
+  const s = stored();
+  await assertRejects(
+    () =>
+      s.run(
+        world(),
+        { repository, pullRequest: 12 },
+        AbortSignal.abort(new Error("cancelled")),
+      ),
+    Error,
+    "cancelled",
+  );
+  assertEquals(s.store.size, 0);
 });
 
 Deno.test("a login in what a program said is never kept", async () => {
@@ -997,14 +1087,18 @@ function stored() {
       Promise.resolve(store.get(name)?.at(-1) ?? null),
     w,
   });
-  const run = async (w: World, claim: Partial<RunArgs>) => {
+  const run = async (
+    w: World,
+    claim: Partial<RunArgs>,
+    signal?: AbortSignal,
+  ) => {
     const old = { ...behaviour };
     behaviour.exec = execOf(w, exec);
     behaviour.page = pageOf(w);
     try {
       return await model.methods.run.execute(
         RunArgsSchema.parse(claim),
-        context(w),
+        { ...context(w), signal },
       );
     } finally {
       Object.assign(behaviour, old);

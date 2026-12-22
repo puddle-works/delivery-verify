@@ -103,7 +103,7 @@ swamp data query 'behavior("delivery-verify-model") && name == "answer"' \
   --select content --json | jq -r '.results[0].items[].text'
 ```
 
-It needs `gh` and `swamp` on the PATH, both signed in, and `git`. It only reads: `gh api` GETs and one GraphQL query, the registry with `swamp extension info` and its public versions page (which `info` doesn't give), `swamp extension list`, `swamp data query`, and git's `rev-parse`, `ls-tree` and `log`. Each may take 20 seconds. swamp refreshes its own ignored index files under `.swamp` in a repo it reads.
+It needs `gh` and `swamp` on the PATH, both signed in, and `git`. It only reads: `gh api` GETs, the registry with `swamp extension info` and its public versions page (which `info` doesn't give), `swamp extension list`, `swamp data query`, and git's `rev-parse`, `ls-tree` and `log`. Each may take 20 seconds. swamp and gh are asked about the repo named and github.com, whatever a variable such as `SWAMP_SERVE_URL` or `GH_HOST` says. swamp refreshes its own ignored index files under `.swamp` in a repo it reads.
 
 Test it:
 

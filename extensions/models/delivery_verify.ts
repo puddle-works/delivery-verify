@@ -24,7 +24,14 @@ import { consumersOf, recordName, refuse, tidy } from "./_lib/claim.ts";
 import { type Exec, exec } from "./_lib/exec.ts";
 import { Repository } from "./_lib/github.ts";
 import { checkHandoff, checkInstalled, checkRequest } from "./_lib/local.ts";
-import { checked, type Part, PARTS, Unread, VERDICTS } from "./_lib/part.ts";
+import {
+  checked,
+  clean,
+  type Part,
+  PARTS,
+  Unread,
+  VERDICTS,
+} from "./_lib/part.ts";
 import {
   compareVersions,
   Extension,
@@ -128,10 +135,13 @@ const seven = (sha: string) => sha.slice(0, 7);
 export async function run(
   args: RunArgs,
   settings: GlobalArgs,
+  signal?: AbortSignal,
 ): Promise<Part[]> {
   const c = tidy(args);
   refuse(c);
-  const { exec, page } = behaviour;
+  const { page } = behaviour;
+  const exec: Exec = (program, args, ms) =>
+    behaviour.exec(program, args, ms, signal);
   const github = new Repository(exec, c.repository);
   const extension = new Extension(exec, page, c.extension);
   const parts: Array<Promise<Part>> = [];
@@ -453,6 +463,8 @@ export function answerText(request: number, result: Result): string {
 
 interface MethodContext {
   globalArgs: GlobalArgs;
+  signal?: AbortSignal;
+  logger?: { info(message: string, values?: Record<string, unknown>): void };
   writeResource: (
     specName: string,
     name: string,
@@ -495,8 +507,24 @@ export const model = {
         "For one claim of delivered work, given as fields, check each part the claim names at its source, mark it confirmed, contradicted with what was found or unverifiable with why, and keep one record per claim, without changing anything it reads or calling a model.",
       arguments: RunArgsSchema,
       execute: async (args: RunArgs, context: MethodContext) => {
-        const items = await behaviour.run(args, context.globalArgs);
-        const result: Result = { args, items, ranAt: new Date().toISOString() };
+        context.logger?.info("Checking a claim");
+        const items = await behaviour.run(
+          args,
+          context.globalArgs,
+          ...(context.signal ? [context.signal] : []),
+        );
+        // What a cancelled run found is not a verification.
+        context.signal?.throwIfAborted();
+        const result: Result = {
+          args: Object.fromEntries(
+            Object.entries(args).map(([name, value]) => [
+              name,
+              typeof value === "string" ? clean(value, 10_000) : value,
+            ]),
+          ) as RunArgs,
+          items,
+          ranAt: new Date().toISOString(),
+        };
         const claim = tidy(args);
         const record = await recordName(claim);
         const handles = [
@@ -512,6 +540,10 @@ export const model = {
             }),
           );
         }
+        context.logger?.info("Stored {parts} parts as {record}", {
+          parts: items.length,
+          record,
+        });
         return { dataHandles: handles };
       },
     },
@@ -531,6 +563,10 @@ export const model = {
           request,
           record,
           items,
+        });
+        context.logger?.info("Answered request {request} from {record}", {
+          request,
+          record: record ?? "nothing stored",
         });
         return { dataHandles: [handle] };
       },

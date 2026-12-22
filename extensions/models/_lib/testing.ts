@@ -100,27 +100,7 @@ const http = (status: number, message: string) =>
   });
 const ok = (value: unknown) => done({ stdout: JSON.stringify(value) });
 
-function github(world: World, path: string, args: string[]): Done {
-  if (path === "graphql") {
-    const query = args.find((a) => a.startsWith("query="))!;
-    const owner = args.find((a) => a.startsWith("owner="))!.slice(6);
-    const name = args.find((a) => a.startsWith("name="))!.slice(5);
-    const repo = world.repos[`${owner}/${name}`];
-    const repository: Record<string, unknown> = {};
-    for (
-      const m of query.matchAll(
-        /(\w+): object\(expression: "([0-9a-f]{40}):manifest\.yaml"\)/g,
-      )
-    ) {
-      const c = repo.commits[m[2]];
-      repository[m[1]] = c?.version === undefined ? null : {
-        text: `manifestVersion: 1\nname: "${
-          c.name ?? "@acme/widgets"
-        }"\nversion: "${c.version}"\n`,
-      };
-    }
-    return ok({ data: { repository } });
-  }
+function github(world: World, path: string): Done {
   const [, full, rest = ""] = path.match(
     /^repos\/([^/?]+\/[^/?]+)(?:\/(.*))?$/,
   )!;
@@ -183,6 +163,11 @@ function github(world: World, path: string, args: string[]): Done {
   m = rest.match(/^compare\/([0-9a-f]{40})\.\.\.([0-9a-f]{40})\?/);
   if (m) {
     const [, a, b] = m;
+    if (
+      !Object.keys(repo.commits).some((c) =>
+        reaches(repo, c, a) && reaches(repo, c, b)
+      )
+    ) return http(404, `No common ancestor between ${a} and ${b}.`);
     const status = a === b
       ? "identical"
       : reaches(repo, a, b)
@@ -191,6 +176,18 @@ function github(world: World, path: string, args: string[]): Done {
       ? "behind"
       : "diverged";
     return ok({ status });
+  }
+  m = rest.match(/^contents\/manifest\.yaml\?ref=([0-9a-f]{40})$/);
+  if (m) {
+    const c = repo.commits[m[1]];
+    if (c?.version === undefined) return http(404, "Not Found");
+    const text = `manifestVersion: 1\nname: "${
+      c.name ?? "@acme/widgets"
+    }"\nversion: "${c.version}"\n`;
+    return ok({
+      encoding: "base64",
+      content: btoa(text).replace(/(.{60})/g, "$1\n"),
+    });
   }
   m = rest.match(
     /^commits\?path=manifest\.yaml&sha=([0-9a-f]{40})&per_page=100$/,
@@ -303,7 +300,7 @@ export function execOf(world: World, real: Exec): Exec {
     if (program === "swamp") return Promise.resolve(swamp(world, args));
     if (args[0] !== "api") throw new Error(call);
     const path = args.find((a, i) => i > 0 && a !== "-i")!;
-    return Promise.resolve(github(world, path, args));
+    return Promise.resolve(github(world, path));
   };
 }
 

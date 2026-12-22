@@ -48,6 +48,10 @@ export class Unread extends Error {}
 /** What a check found. */
 export type Finding = [verdict: Verdict, text: string, evidence?: Evidence];
 
+/** Text a source gave, as it is kept: no login, no control characters. */
+export const clean = (text: string, limit: number): string =>
+  oneLine(withoutLogin(text), limit);
+
 /**
  * Run one check. Whatever goes wrong in it makes this part unverifiable, with
  * the reason, and no other part.
@@ -69,8 +73,13 @@ export async function checked(
   return {
     part,
     verdict,
-    text: oneLine(withoutLogin(text), 600),
+    text: clean(text, 600),
     source,
-    evidence,
+    evidence: Object.fromEntries(
+      Object.entries(evidence).map(([name, value]) => [
+        name,
+        typeof value === "string" ? clean(value, 1000) : value,
+      ]),
+    ),
   };
 }

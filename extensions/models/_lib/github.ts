@@ -1,6 +1,5 @@
 /**
- * Reading one GitHub repository with gh: `gh api` GETs and one GraphQL query,
- * never a mutation.
+ * Reading one GitHub repository with gh, by `gh api` GETs only.
  *
  * @module
  */
@@ -22,16 +21,23 @@ const RECORD_PAGES = 10;
 /** The most manifest.yaml changes read. */
 export const MANIFEST_CHANGES = 100;
 
-/** A commit that changed manifest.yaml. */
-export interface ManifestChange {
-  /** The commit. */
-  sha: string;
+/** The manifests read at the same time. */
+const AT_ONCE = 8;
+
+/** What a commit's manifest.yaml says, null for what it doesn't. */
+export interface Manifest {
   /** The extension its manifest names. */
   name: string | null;
   /** The version its manifest has. */
   version: string | null;
-  /** The versions in its parents' manifests. */
-  before: Array<string | null>;
+}
+
+/** A commit that changed manifest.yaml. */
+export interface ManifestChange extends Manifest {
+  /** The commit. */
+  sha: string;
+  /** The commits before it. */
+  parents: string[];
 }
 
 /** The value of one top-level field of a manifest.yaml. */
@@ -193,9 +199,19 @@ export class Repository {
   async has(head: string, commit: string): Promise<boolean> {
     if (head === commit) return true;
     const { name } = await this.about();
-    const r = await this.#get<{ status?: string }>(
-      `repos/${name}/compare/${commit}...${head}?per_page=1`,
-    );
+    let r: { status?: string } | null;
+    try {
+      r = await this.#get(
+        `repos/${name}/compare/${commit}...${head}?per_page=1`,
+      );
+    } catch (error) {
+      // How GitHub answers for two histories with nothing in common.
+      if (
+        error instanceof Refused && error.status === 404 &&
+        error.message.includes("No common ancestor")
+      ) return false;
+      throw error;
+    }
     switch (r!.status) {
       case "ahead":
       case "identical":
@@ -246,6 +262,25 @@ export class Repository {
       : null;
   }
 
+  /** What a commit's manifest.yaml says. */
+  async manifest(sha: string): Promise<Manifest> {
+    const { name } = await this.about();
+    const r = await this.#get<{ encoding?: string; content?: string }>(
+      `repos/${name}/contents/manifest.yaml?ref=${sha}`,
+      [404],
+    );
+    if (r === null) return { name: null, version: null };
+    if (r.encoding !== "base64" || typeof r.content !== "string") {
+      throw new Unread("GitHub's manifests could not be read");
+    }
+    const bytes = Uint8Array.from(
+      atob(r.content.replace(/\s/g, "")),
+      (c) => c.charCodeAt(0),
+    );
+    const text = new TextDecoder().decode(bytes);
+    return { name: field(text, "name"), version: field(text, "version") };
+  }
+
   /** The newest changes to manifest.yaml in the default branch, and whether there are more. */
   manifestChanges(): Promise<{ list: ManifestChange[]; more: boolean }> {
     return this.#once("manifest", async () => {
@@ -256,54 +291,24 @@ export class Repository {
           `repos/${name}/commits?path=manifest.yaml&sha=${head}&per_page=${MANIFEST_CHANGES}`,
         ])).stdout,
       );
-      const shas = [
-        ...new Set(commits.flatMap((c) => [
-          c.sha,
-          ...c.parents.map((p) => p.sha),
-        ])),
-      ];
-      if (!shas.every((s) => SHA.test(s))) {
-        throw new Unread("GitHub gave no answer that could be read");
+      if (
+        !commits.every((c) =>
+          [c, ...c.parents].every((one) => SHA.test(one.sha))
+        )
+      ) throw new Unread("GitHub gave no answer that could be read");
+      const list: ManifestChange[] = [];
+      for (let i = 0; i < commits.length; i += AT_ONCE) {
+        list.push(
+          ...await Promise.all(
+            commits.slice(i, i + AT_ONCE).map(async (c) => ({
+              ...await this.manifest(c.sha),
+              sha: c.sha,
+              parents: c.parents.map((p) => p.sha),
+            })),
+          ),
+        );
       }
-      const texts = new Map<string, string | null>();
-      const [owner, repo] = name.split("/");
-      for (let i = 0; i < shas.length; i += 100) {
-        const group = shas.slice(i, i + 100);
-        const query =
-          `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {\n${
-            group.map((s, n) =>
-              `m${n}: object(expression: "${s}:manifest.yaml") { ... on Blob { text } }`
-            ).join("\n")
-          }\n} }`;
-        const { stdout } = await this.#gh([
-          "graphql",
-          "-f",
-          `query=${query}`,
-          "-f",
-          `owner=${owner}`,
-          "-f",
-          `name=${repo}`,
-        ]);
-        const got = parse<
-          {
-            data?: {
-              repository?: Record<string, { text?: string } | null> | null;
-            };
-          }
-        >(stdout).data?.repository;
-        if (!got) throw new Unread("GitHub's manifests could not be read");
-        group.forEach((s, n) => texts.set(s, got[`m${n}`]?.text ?? null));
-      }
-      const read = (s: string, key: string) => field(texts.get(s) ?? "", key);
-      return {
-        list: commits.map((c) => ({
-          sha: c.sha,
-          name: read(c.sha, "name"),
-          version: read(c.sha, "version"),
-          before: c.parents.map((p) => read(p.sha, "version")),
-        })),
-        more: commits.length >= MANIFEST_CHANGES,
-      };
+      return { list, more: commits.length >= MANIFEST_CHANGES };
     });
   }
 }
